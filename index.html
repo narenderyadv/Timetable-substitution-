@@ -1,0 +1,1218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>School Teacher Substitution Planner (v9)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script>
+    if (typeof XLSX === 'undefined') {
+      document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"><\/script>');
+    }
+  </script>
+  <script>
+    if (typeof XLSX === 'undefined') {
+      document.write('<script src="https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js"><\/script>');
+    }
+  </script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', sans-serif; background-color: #f1f5f9; color: #0f172a; }
+    .step-badge {
+      background: linear-gradient(135deg, #4f46e5, #2563eb);
+      color: white;
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 0.85rem;
+      flex-shrink: 0;
+    }
+    .pool-chip { transition: all 0.15s ease; user-select: none; }
+    .pool-chip:hover { transform: translateY(-1px); }
+  </style>
+</head>
+<body class="min-h-screen pb-16">
+
+  <!-- Top Header -->
+  <header class="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white shadow-lg sticky top-0 z-30 border-b border-indigo-800/50">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2.5">
+          <span class="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-indigo-600 text-white font-bold text-lg shadow">S</span>
+          <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight">School Teacher Substitution Planner</h1>
+        </div>
+        <p class="text-xs sm:text-sm text-indigo-200 mt-0.5">Excluded-Teacher Class Freeing • Optional Free Reasons • Excluded-Class Workload Deduction • 7-Period Overflow Option</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2.5">
+        <div class="bg-slate-800/90 border border-slate-700 rounded-lg px-3 py-1.5 flex items-center gap-2">
+          <label for="planDate" class="text-xs font-semibold text-indigo-300 uppercase">Date:</label>
+          <input type="date" id="planDate" class="bg-transparent text-white text-sm font-medium focus:outline-none" />
+        </div>
+        <div id="dayBadge" class="bg-indigo-600/90 border border-indigo-400/30 rounded-lg px-3 py-1.5 text-xs font-bold uppercase tracking-wider">
+          Day 6 (Saturday)
+        </div>
+        <div id="savedBadge" class="bg-slate-800 border border-slate-600 text-slate-300 rounded-lg px-3 py-1.5 text-xs font-semibold">
+          Not Saved Today
+        </div>
+        <div id="statusPill" class="bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 rounded-lg px-3 py-1.5 text-xs font-semibold">
+          Ready
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 pt-6 space-y-6">
+
+    <!-- STEP 1: UPLOAD FILE OR USE SAVED -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div class="flex items-start gap-3">
+          <span class="step-badge">1</span>
+          <div>
+            <h2 class="text-lg font-bold text-slate-800">Timetable Data Source, Scope &amp; Class Exclusions</h2>
+            <p class="text-sm text-slate-500">Upload Excel (<code class="bg-slate-100 px-1.5 py-0.5 rounded text-indigo-600 font-mono text-xs">Tr_seperate</code> &amp; <code class="bg-slate-100 px-1.5 py-0.5 rounded text-indigo-600 font-mono text-xs">daywise</code>). Excluded class periods are removed from the substitution pool <strong>and</strong> deducted from the teacher's regular &amp; total workload.</p>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <div class="flex items-center gap-1.5 bg-slate-100 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-700">
+            <label for="scopeSelect">Scope:</label>
+            <select id="scopeSelect" onchange="onScopeChange()" class="bg-transparent font-bold text-indigo-700 focus:outline-none">
+              <option value="full">Full Day (P1–P8)</option>
+              <option value="half1">Half Day (P1–P4)</option>
+              <option value="half2">Half Day (P5–P8)</option>
+            </select>
+          </div>
+          <label for="excelUpload" class="cursor-pointer inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-semibold text-sm px-4 py-2.5 rounded-xl shadow-sm transition select-none">
+            <span>Upload Excel Timetable</span>
+          </label>
+          <input
+            type="file"
+            id="excelUpload"
+            accept=".xlsx,.xls,.xlsm,.ods,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,*/*"
+            onchange="handleExcelUpload(this)"
+            class="sr-only"
+          />
+          <button type="button" onclick="loadCachedTimetable(false)" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm px-4 py-2.5 rounded-xl border border-slate-300 transition">
+            Use Last Saved File
+          </button>
+        </div>
+      </div>
+
+      <!-- Date-Wise Class/Period Exclusion Bar -->
+      <div class="mt-4 pt-4 border-t border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div class="text-xs text-slate-600">
+          <span class="font-bold text-slate-700">Date-Wise Class/Period Exclusion:</span> Selected class+periods are excluded from substitution AND deducted from that teacher's workload count.
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="excludeClassSelect" onchange="updateExcludePeriodCheckboxesState()" class="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-slate-50 font-medium text-slate-700">
+            <option value="">-- Select Class --</option>
+          </select>
+          <div id="excludeClassPeriods" class="flex items-center gap-1"></div>
+          <button type="button" onclick="addClassExclusion()" class="bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition">
+            Exclude Class Slots
+          </button>
+        </div>
+      </div>
+      <div id="excludedClassesList" class="mt-2 flex flex-wrap gap-1.5"></div>
+    </section>
+
+    <!-- WEEKLY SUBSTITUTION HISTORY PANEL -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-3">
+        <div>
+          <h2 class="text-lg font-bold text-slate-800">Weekly Substitution Ledger (Fairness Priority)</h2>
+          <p class="text-xs text-slate-500">Tracks saved daily substitution allotments over the last 7 days. Next-day solving prioritizes lower weekly substitution count over other points.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="promptSaveCurrentDayToWeekly()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow-sm transition">
+            Save Current Run to Weekly Log
+          </button>
+          <button type="button" onclick="exportWeeklyLogJSON()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold px-3 py-2 rounded-xl border border-slate-300 transition">
+            Export Weekly Backup
+          </button>
+          <button type="button" onclick="clearWeeklyLog()" class="bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold px-3 py-2 rounded-xl border border-rose-200 transition">
+            Reset Weekly Log
+          </button>
+        </div>
+      </div>
+      <div id="weeklyLedgerSummary" class="flex flex-wrap gap-2 text-xs"></div>
+    </section>
+
+    <!-- STEP 2: ABSENTEE TEACHERS POOL -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+        <div class="flex items-start gap-3">
+          <span class="step-badge">2</span>
+          <div>
+            <h2 class="text-lg font-bold text-slate-800">Select Absentee Teachers from Pool</h2>
+            <p class="text-sm text-slate-500">Click teachers to mark absent. Toggle partial-day periods (P1–P8). Only absent teaching periods appear in final output (non-absent periods stay blank).</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <input type="text" id="searchAbsentPool" placeholder="Filter teachers..." oninput="renderPools()" class="text-sm border border-slate-300 rounded-xl px-3 py-1.5" />
+          <button type="button" onclick="clearAllAbsentees()" class="text-xs font-semibold text-rose-600 hover:bg-rose-50 px-2.5 py-1.5 rounded-lg border border-rose-200">Clear All</button>
+        </div>
+      </div>
+      <div id="absentPoolContainer" class="flex flex-wrap gap-2 max-h-48 overflow-y-auto p-3 bg-slate-50 rounded-xl border border-slate-200/80"></div>
+      <div id="activeAbsenteesContainer" class="mt-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+    </section>
+
+    <!-- STEP 3: EXCLUDE PRESENT TEACHERS -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+        <div class="flex items-start gap-3">
+          <span class="step-badge">3</span>
+          <div>
+            <h2 class="text-lg font-bold text-slate-800">Exclude Present Teachers from Substitution</h2>
+            <p class="text-sm text-slate-500">Present teachers excluded from receiving any substitution today (they remain selectable in Section 4 if any of their regular classes need to be freed into the pool).</p>
+          </div>
+        </div>
+        <input type="text" id="searchExcludePool" placeholder="Filter present staff..." oninput="renderPools()" class="text-sm border border-slate-300 rounded-xl px-3 py-1.5" />
+      </div>
+      <div id="excludePoolContainer" class="flex flex-wrap gap-2 max-h-40 overflow-y-auto p-3 bg-slate-50 rounded-xl border border-slate-200/80"></div>
+    </section>
+
+    <!-- STEP 4: FREE SPECIFIC PERIODS OF PRESENT TEACHERS (INCLUDING SECTION 3 EXCLUDED TEACHERS + OPTIONAL REASON TEXTBOX) -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+      <div class="flex items-start gap-3 mb-4">
+        <span class="step-badge">4</span>
+        <div>
+          <h2 class="text-lg font-bold text-slate-800">Free Specific Periods of Present Teachers &amp; Workload Count Rule</h2>
+          <p class="text-sm text-slate-500">
+            Includes all present teachers (even those excluded in Section 3). Default is <strong>2. Not Count</strong>.
+            <br>• <strong>2. Not Count (Default):</strong> Freed class enters pool; teacher is eligible in other periods (unless excluded in Section 3).
+            <br>• <strong>1. Count:</strong> Freed class enters pool; teacher gets no replacement substitution in place of the freed period.
+          </p>
+        </div>
+      </div>
+
+      <div class="bg-indigo-50/70 border border-indigo-100 rounded-xl p-4 space-y-3">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div class="flex flex-wrap items-center gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Present Teacher (incl. Sec 3 Excluded)</label>
+              <select id="customFreeTeacherSelect" onchange="onSelectCustomFreeTeacher()" class="border border-slate-300 bg-white rounded-xl px-3 py-2 text-sm font-semibold text-slate-800 min-w-[220px]">
+                <option value="">-- Choose Teacher --</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Select Periods to Free (1–8)</label>
+              <div id="customFreePeriodButtons" class="flex flex-wrap gap-1.5"></div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-4">
+            <div class="bg-white border border-slate-200 rounded-xl px-3.5 py-2 flex items-center gap-4">
+              <label class="inline-flex items-center gap-2 cursor-pointer text-sm font-semibold text-slate-700">
+                <input type="radio" name="countMode" value="not_count" checked class="w-4 h-4 text-indigo-600" />
+                <span>2. Not Count <span class="text-xs font-normal text-emerald-700 font-semibold">(Default)</span></span>
+              </label>
+              <label class="inline-flex items-center gap-2 cursor-pointer text-sm font-semibold text-slate-700">
+                <input type="radio" name="countMode" value="count" class="w-4 h-4 text-indigo-600" />
+                <span>1. Count <span class="text-xs font-normal text-slate-400">(No replacement sub)</span></span>
+              </label>
+            </div>
+            <button type="button" onclick="saveCustomFreeTeacher()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm px-4 py-2.5 rounded-xl shadow-sm transition">
+              + Add / Update Freed Slots
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2">
+          <label for="customFreeReasonInput" class="text-xs font-bold text-slate-600 uppercase whitespace-nowrap">Reason to Free (Optional):</label>
+          <input type="text" id="customFreeReasonInput" placeholder="e.g., Official meeting, Exam duty prep, Sports practice..." class="w-full border border-slate-300 bg-white rounded-xl px-3 py-1.5 text-sm text-slate-800 focus:outline-none focus:border-indigo-500" />
+        </div>
+      </div>
+
+      <div id="customFreeList" class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+    </section>
+
+    <!-- ACTION TOOLBAR -->
+    <section class="bg-slate-900 text-white rounded-2xl shadow-lg p-5 sm:p-6">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-lg font-bold">Substitution Engine, 1st Period Freeze &amp; Exports</h2>
+          <p class="text-xs sm:text-sm text-slate-300 mt-0.5">Balanced pre/post-recess substitution • Excluded classes deducted from workload • Reasons saved per freed teacher.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-3">
+          <label class="inline-flex items-center gap-2 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded-xl px-3 py-2 text-xs font-bold text-amber-200 cursor-pointer select-none">
+            <input type="checkbox" id="allow7PeriodsToggle" class="w-4 h-4 accent-amber-400 rounded" />
+            <span>Allow 7-Period Overflow</span>
+          </label>
+          <button type="button" onclick="runSubstitutionSolver()" class="bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-bold text-sm px-5 py-2.5 rounded-xl shadow-md transition">
+            Solve Substitutions
+          </button>
+          <button type="button" id="freezeP1Btn" onclick="toggleFreezeFirstPeriod()" class="bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-sm px-4 py-2.5 rounded-xl transition">
+            Fix 1st Period Substitution
+          </button>
+          <button type="button" onclick="promptSaveCurrentDayToWeekly()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm px-4 py-2.5 rounded-xl transition">
+            Save to Weekly Log
+          </button>
+          <button type="button" onclick="exportAllotmentExcel()" class="bg-slate-700 hover:bg-slate-600 text-white font-semibold text-sm px-4 py-2.5 rounded-xl transition">
+            Export Excel
+          </button>
+          <button type="button" onclick="exportAllotmentPDF()" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm px-4 py-2.5 rounded-xl transition">
+            Export Allotment PDF
+          </button>
+          <button type="button" onclick="exportWorkloadDescendingPDF()" class="bg-purple-600 hover:bg-purple-700 text-white font-semibold text-sm px-4 py-2.5 rounded-xl transition">
+            Workload PDF (Desc)
+          </button>
+        </div>
+      </div>
+      <div id="solverSummaryBanner" class="mt-4 hidden rounded-xl p-3.5 text-sm border"></div>
+    </section>
+
+    <!-- RESULTS -->
+    <div id="resultsContainer" class="hidden space-y-6">
+      <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+          <div>
+            <h3 class="text-base font-bold text-slate-800">Generated Substitution Arrangement Chart (Absentee &amp; Freed Slots Only)</h3>
+            <p class="text-xs text-slate-500">Only absent/freed teaching periods appear below; non-absent periods and non-class duties stay blank.</p>
+          </div>
+          <span id="coverageStats" class="text-xs font-bold px-3 py-1 rounded-full bg-emerald-100 text-emerald-800"></span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr class="bg-slate-100 text-slate-700 text-xs uppercase tracking-wider border-b border-slate-200">
+                <th class="py-3 px-4 font-bold">Teacher Name</th>
+                <th class="py-3 px-3 font-bold">Type / Reason</th>
+                <th class="py-3 px-3 font-bold text-center">P1</th>
+                <th class="py-3 px-3 font-bold text-center">P2</th>
+                <th class="py-3 px-3 font-bold text-center">P3</th>
+                <th class="py-3 px-3 font-bold text-center">P4</th>
+                <th class="py-3 px-2 font-bold text-center bg-amber-50 text-amber-800">RECESS</th>
+                <th class="py-3 px-3 font-bold text-center">P5</th>
+                <th class="py-3 px-3 font-bold text-center">P6</th>
+                <th class="py-3 px-3 font-bold text-center">P7</th>
+                <th class="py-3 px-3 font-bold text-center">P8</th>
+              </tr>
+            </thead>
+            <tbody id="allotmentTableBody" class="divide-y divide-slate-200"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="px-6 py-4 bg-slate-50 border-b border-slate-200">
+          <h3 class="text-base font-bold text-slate-800">All Teachers Workload Ranking (Present &amp; Absent, Descending Order)</h3>
+        </div>
+        <div class="overflow-x-auto max-h-[560px]">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead class="sticky top-0 bg-slate-100 text-slate-700 text-xs uppercase tracking-wider border-b border-slate-200 z-10">
+              <tr>
+                <th class="py-3 px-3 font-bold">Rank</th>
+                <th class="py-3 px-4 font-bold">Teacher Name</th>
+                <th class="py-3 px-3 font-bold">Status</th>
+                <th class="py-3 px-3 font-bold">Cadre</th>
+                <th class="py-3 px-3 font-bold text-center">Weekly Subs (Prior)</th>
+                <th class="py-3 px-3 font-bold text-center">Regular (excl. Excl. Classes)</th>
+                <th class="py-3 px-3 font-bold text-center">Effective Base</th>
+                <th class="py-3 px-3 font-bold text-center">Assigned (Pre/Post)</th>
+                <th class="py-3 px-3 font-bold text-center">Final Total</th>
+                <th class="py-3 px-4 font-bold">Assigned Details</th>
+                <th class="py-3 px-4 font-bold">Reason / Notes</th>
+              </tr>
+            </thead>
+            <tbody id="workloadTableBody" class="divide-y divide-slate-200"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+  </main>
+
+  <script>
+    const STORAGE_KEY = 'school_sub_planner_v2_data';
+    const WEEKLY_LOG_KEY = 'school_sub_planner_weekly_log_v1';
+    const FROZEN_P1_KEY = 'school_sub_planner_frozen_p1_v1';
+
+    const DUTY_LABELS = new Set(['TT', 'OFFICE', 'MDM', 'EXAM', 'ASSEMBLY']);
+
+    let timetableData = [];
+    let weeklySubLog = {};
+    let frozenFirstPeriod = null;
+    let substitutionScope = 'full';
+    let absentees = {};
+    let excludedTeachers = new Set();
+    let excludedClassSlots = {};
+    // customFreeTeachers: { [name]: { periods: number[], countMode: 'not_count'|'count', reason: string } }
+    let customFreeTeachers = {};
+    let selectedCustomFreePeriods = new Set();
+    let lastSolvedResult = null;
+
+    const NO_FIRST_PERIOD_TEACHERS = ['anita lib', 'pradeep'];
+    const MAX_ONE_PERIOD_TEACHERS = ['ramesh', 'rakesh', 'narender la', 'depender la', 'shakuntala la'];
+    const COMPULSORY_LA_UPTO_8 = ['narender la', 'depender la', 'shakuntala la'];
+    const COMPULSORY_SET_ANY_CLASS = ['mamta set', 'reena set', 'radha tgt set', 'radha pgt set'];
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const dateInput = document.getElementById('planDate');
+      dateInput.value = new Date().toISOString().split('T')[0];
+      loadWeeklyLog();
+      loadFrozenFirstPeriod();
+      updateDayBadge();
+      updateSavedBadge();
+      updateFreezeP1Button();
+      dateInput.addEventListener('change', () => {
+        updateDayBadge();
+        updateSavedBadge();
+        updateFreezeP1Button();
+        renderAll();
+      });
+      initExcludeClassPeriodCheckboxes();
+      initCustomFreePeriodButtons();
+      if (localStorage.getItem(STORAGE_KEY)) loadCachedTimetable(true);
+      else renderAll();
+    });
+
+    function isDutySlot(val) {
+      if (!val) return false;
+      return DUTY_LABELS.has(val.trim().toUpperCase());
+    }
+
+    function isAcademicClassSlot(val) {
+      if (!val) return false;
+      const v = val.trim().toUpperCase();
+      return v !== '' && v !== '0' && !DUTY_LABELS.has(v);
+    }
+
+    function isOccupiedTimetableSlot(val) {
+      if (!val) return false;
+      const v = val.trim().toUpperCase();
+      return v !== '' && v !== '0';
+    }
+
+    function onScopeChange() {
+      substitutionScope = document.getElementById('scopeSelect').value;
+    }
+
+    function loadFrozenFirstPeriod() {
+      try {
+        const raw = localStorage.getItem(FROZEN_P1_KEY);
+        frozenFirstPeriod = raw ? JSON.parse(raw) : null;
+      } catch (e) { frozenFirstPeriod = null; }
+    }
+
+    function persistFrozenFirstPeriod() {
+      try {
+        if (frozenFirstPeriod) localStorage.setItem(FROZEN_P1_KEY, JSON.stringify(frozenFirstPeriod));
+        else localStorage.removeItem(FROZEN_P1_KEY);
+      } catch (e) {}
+    }
+
+    function updateFreezeP1Button() {
+      const dateStr = document.getElementById('planDate').value;
+      const btn = document.getElementById('freezeP1Btn');
+      const isFrozenForToday = Boolean(frozenFirstPeriod && frozenFirstPeriod.date === dateStr);
+      if (isFrozenForToday) {
+        btn.textContent = '1st Period Frozen (Click to Unfreeze)';
+        btn.className = 'bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-sm px-4 py-2.5 rounded-xl transition';
+      } else {
+        btn.textContent = 'Fix 1st Period Substitution';
+        btn.className = 'bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-sm px-4 py-2.5 rounded-xl transition';
+      }
+    }
+
+    function toggleFreezeFirstPeriod() {
+      const dateStr = document.getElementById('planDate').value;
+      if (frozenFirstPeriod && frozenFirstPeriod.date === dateStr) {
+        frozenFirstPeriod = null;
+        persistFrozenFirstPeriod();
+        updateFreezeP1Button();
+        alert('1st period substitution unfrozen for ' + dateStr + '.');
+        return;
+      }
+      if (!lastSolvedResult) {
+        alert('Run "Solve Substitutions" first to freeze 1st period substitutions.');
+        return;
+      }
+      const p1Slots = lastSolvedResult.vacantSlots
+        .filter(s => s.period === 1)
+        .map(s => ({ ...s }));
+      frozenFirstPeriod = {
+        date: dateStr,
+        dayNum: lastSolvedResult.dayNum,
+        slots: p1Slots
+      };
+      persistFrozenFirstPeriod();
+      updateFreezeP1Button();
+      alert(`1st period substitution frozen for ${dateStr} (${p1Slots.length} slot(s)). Future runs will preserve P1 and solve P2–P8 around it.`);
+    }
+
+    function isPeriodInScope(p) {
+      if (substitutionScope === 'half1') return p >= 1 && p <= 4;
+      if (substitutionScope === 'half2') return p >= 5 && p <= 8;
+      return p >= 1 && p <= 8;
+    }
+
+    function loadWeeklyLog() {
+      try {
+        const raw = localStorage.getItem(WEEKLY_LOG_KEY);
+        weeklySubLog = raw ? JSON.parse(raw) : {};
+      } catch (e) { weeklySubLog = {}; }
+    }
+
+    function persistWeeklyLog() {
+      try { localStorage.setItem(WEEKLY_LOG_KEY, JSON.stringify(weeklySubLog)); } catch (e) {}
+    }
+
+    function updateSavedBadge() {
+      const dateStr = document.getElementById('planDate').value;
+      const badge = document.getElementById('savedBadge');
+      if (dateStr && weeklySubLog[dateStr]) {
+        badge.textContent = `Saved (${dateStr})`;
+        badge.className = 'bg-emerald-600/90 border border-emerald-400/40 text-white rounded-lg px-3 py-1.5 text-xs font-bold';
+      } else {
+        badge.textContent = 'Not Saved Today';
+        badge.className = 'bg-slate-800 border border-slate-600 text-slate-300 rounded-lg px-3 py-1.5 text-xs font-semibold';
+      }
+    }
+
+    function getWeeklyCountsExcludingDate(excludeDateStr) {
+      const totals = {};
+      Object.keys(weeklySubLog).sort().slice(-7).forEach(d => {
+        if (d === excludeDateStr) return;
+        const counts = (weeklySubLog[d] && weeklySubLog[d].counts) || {};
+        Object.entries(counts).forEach(([name, cnt]) => {
+          totals[name] = (totals[name] || 0) + (Number(cnt) || 0);
+        });
+      });
+      return totals;
+    }
+
+    function promptSaveCurrentDayToWeekly() {
+      if (!lastSolvedResult) { alert('Run "Solve Substitutions" first.'); return; }
+      const dateStr = lastSolvedResult.date || document.getElementById('planDate').value;
+      const alreadySaved = Boolean(weeklySubLog[dateStr]);
+      const msg = alreadySaved
+        ? `A substitution log is ALREADY SAVED for ${dateStr} (saved at ${weeklySubLog[dateStr].savedAt}).\n\nOverwrite it with this latest run?`
+        : `Save this substitution run to the Weekly Log for ${dateStr}?`;
+      if (!confirm(msg)) return;
+
+      const counts = {};
+      lastSolvedResult.allTeachersWorkload.forEach(pt => {
+        if (!pt.isAbsent && pt.assignedSubs.length > 0) counts[pt.name] = pt.assignedSubs.length;
+      });
+      weeklySubLog[dateStr] = {
+        savedAt: new Date().toLocaleTimeString(),
+        dayNum: lastSolvedResult.dayNum,
+        counts
+      };
+      persistWeeklyLog();
+      updateSavedBadge();
+      renderWeeklyLedgerSummary();
+      alert(`Saved ${dateStr} to Weekly Substitution Log.`);
+    }
+
+    function renderWeeklyLedgerSummary() {
+      const el = document.getElementById('weeklyLedgerSummary');
+      const entries = Object.entries(weeklySubLog).sort((a,b)=>b[0].localeCompare(a[0])).slice(0,7);
+      if (!entries.length) { el.innerHTML = '<span class="text-slate-400 italic">No daily runs saved yet.</span>'; return; }
+      el.innerHTML = entries.map(([d, rec]) => {
+        const total = Object.values(rec.counts || {}).reduce((a,b)=>a+b, 0);
+        return `<span class="px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 font-semibold">${d} • Saved (${rec.savedAt}) • ${total} subs</span>`;
+      }).join('');
+    }
+
+    function exportWeeklyLogJSON() {
+      const blob = new Blob([JSON.stringify(weeklySubLog, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url;
+      a.download = `Weekly_Substitution_Log_${new Date().toISOString().split('T')[0]}.json`;
+      a.click(); URL.revokeObjectURL(url);
+    }
+
+    function clearWeeklyLog() {
+      if (!confirm('Clear all saved weekly substitution history?')) return;
+      weeklySubLog = {}; persistWeeklyLog(); updateSavedBadge(); renderWeeklyLedgerSummary();
+    }
+
+    function buildWeeklyClassTeachersMap() {
+      const map = {};
+      timetableData.forEach(t => {
+        const lower = t.name.toLowerCase().trim();
+        Object.values(t.schedule || {}).forEach(dayArr => {
+          (dayArr || []).forEach(c => {
+            if (isAcademicClassSlot(c)) {
+              const key = c.trim().toUpperCase();
+              if (!map[key]) map[key] = new Set();
+              map[key].add(lower);
+            }
+          });
+        });
+      });
+      return map;
+    }
+
+    function getSelectedDayNumber() {
+      const val = document.getElementById('planDate').value;
+      if (!val) return 1;
+      const d = new Date(val + 'T00:00:00');
+      const jsDay = d.getDay();
+      return jsDay === 0 ? 1 : jsDay;
+    }
+
+    function updateDayBadge() {
+      const val = document.getElementById('planDate').value;
+      const d = val ? new Date(val + 'T00:00:00') : new Date();
+      const days = ['Sunday (Default Day 1)', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+      const dayNum = getSelectedDayNumber();
+      document.getElementById('dayBadge').textContent = `Day ${dayNum} (${days[d.getDay()]})`;
+    }
+
+    function handleExcelUpload(inputEl) {
+      const file = inputEl && inputEl.files && inputEl.files[0];
+      if (!file) return;
+      const pill = document.getElementById('statusPill');
+      if (typeof XLSX === 'undefined') {
+        alert('Excel reader library (SheetJS) failed to load. Please check your internet connection and reload the page.');
+        inputEl.value = '';
+        return;
+      }
+      if (pill) pill.textContent = `Reading ${file.name}...`;
+      const reader = new FileReader();
+      reader.onerror = function() {
+        alert('Could not read the selected file from device storage. Try moving the .xlsx file to Downloads and selecting it again.');
+        if (pill) pill.textContent = 'File Read Error';
+        inputEl.value = '';
+      };
+      reader.onload = function(evt) {
+        try {
+          const data = new Uint8Array(evt.target.result);
+          const workbook = XLSX.read(data, { type: 'array' });
+          parseWorkbook(workbook, file.name);
+        } catch (err) {
+          console.error('Excel parse error:', err);
+          alert('Failed to parse Excel file: ' + (err && err.message ? err.message : err) + '\n\nMake sure it is a valid .xlsx or .xls workbook.');
+          if (pill) pill.textContent = 'Parse Error';
+        } finally {
+          inputEl.value = '';
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function parseWorkbook(workbook, fileName) {
+      const trSheetName = workbook.SheetNames.find(s => s.trim().toLowerCase().includes('tr_seperate') || s.trim().toLowerCase().includes('tr_separate'));
+      const dwSheetName = workbook.SheetNames.find(s => s.trim().toLowerCase() === 'daywise');
+      if (!trSheetName) { alert('Could not find "Tr_seperate" sheet. Found sheets: ' + workbook.SheetNames.join(', ')); return; }
+      const postMap = {};
+      if (dwSheetName) {
+        XLSX.utils.sheet_to_json(workbook.Sheets[dwSheetName], { header: 1, defval: '' }).forEach(row => {
+          const post = String(row[1] || '').trim().toUpperCase();
+          const name = String(row[3] || '').trim();
+          if (name && name.toLowerCase() !== 'name' && (post === 'PGT' || post === 'TGT')) postMap[name.toLowerCase()] = post;
+        });
+      }
+      const teacherMap = {};
+      XLSX.utils.sheet_to_json(workbook.Sheets[trSheetName], { header: 1, defval: '' }).forEach(row => {
+        const rawName = String(row[0] || '').trim();
+        const dayNum = parseInt(row[1], 10);
+        if (!rawName || rawName.toUpperCase() === 'HOS' || rawName.toLowerCase() === 'name') return;
+        if (dayNum >= 1 && dayNum <= 6) {
+          if (!teacherMap[rawName]) {
+            let post = postMap[rawName.toLowerCase()] || 'TGT';
+            if (rawName.toLowerCase().includes('pgt')) post = 'PGT';
+            else if (rawName.toLowerCase().includes('tgt') || /\bla\b/i.test(rawName) || /\blib\b/i.test(rawName)) post = 'TGT';
+            teacherMap[rawName] = { name: rawName, post, schedule: { '1': [], '2': [], '3': [], '4': [], '5': [], '6': [] } };
+          }
+          const periods = [];
+          for (let p = 1; p <= 8; p++) {
+            const cell = String(row[p + 1] ?? '').trim();
+            periods.push(cell === '0' ? '' : cell);
+          }
+          teacherMap[rawName].schedule[String(dayNum)] = periods;
+        }
+      });
+      timetableData = Object.values(teacherMap);
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ fileName, teachers: timetableData })); } catch (e) {}
+      document.getElementById('statusPill').textContent = `${timetableData.length} Teachers (${fileName})`;
+      absentees = {}; excludedTeachers.clear(); excludedClassSlots = {}; customFreeTeachers = {}; lastSolvedResult = null;
+      document.getElementById('resultsContainer').classList.add('hidden');
+      renderAll();
+    }
+
+    function loadCachedTimetable(silent = false) {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) { if (!silent) alert('No saved timetable found.'); return; }
+      timetableData = (JSON.parse(raw).teachers) || [];
+      document.getElementById('statusPill').textContent = `${timetableData.length} Teachers (Saved)`;
+      renderAll();
+    }
+
+    function isClassPeriodExcluded(className, period) {
+      if (!className) return false;
+      return Boolean(excludedClassSlots[className.trim()] && excludedClassSlots[className.trim()].has(period));
+    }
+
+    function populateClassDropdown() {
+      const select = document.getElementById('excludeClassSelect');
+      const day = String(getSelectedDayNumber());
+      const classes = new Set();
+      timetableData.forEach(t => (t.schedule[day] || []).forEach((c, idx) => {
+        if (isAcademicClassSlot(c) && !isClassPeriodExcluded(c, idx + 1)) classes.add(c.trim());
+      }));
+      const cur = select.value;
+      select.innerHTML = '<option value="">-- Select Class --</option>' + Array.from(classes).sort().map(c=>`<option value="${c}">${c}</option>`).join('');
+      select.value = classes.has(cur) ? cur : '';
+      updateExcludePeriodCheckboxesState();
+    }
+
+    function initExcludeClassPeriodCheckboxes() {
+      const container = document.getElementById('excludeClassPeriods');
+      container.innerHTML = '';
+      for (let p = 1; p <= 8; p++) {
+        container.innerHTML += `<label id="excl-lbl-${p}" class="inline-flex items-center gap-1 bg-slate-100 px-2 py-1 rounded text-xs font-semibold cursor-pointer"><input type="checkbox" value="${p}" class="excl-class-p accent-indigo-600" /> P${p}</label>`;
+      }
+    }
+
+    function updateExcludePeriodCheckboxesState() {
+      const cls = document.getElementById('excludeClassSelect').value;
+      const exclSet = cls && excludedClassSlots[cls] ? excludedClassSlots[cls] : new Set();
+      for (let p = 1; p <= 8; p++) {
+        const lbl = document.getElementById(`excl-lbl-${p}`);
+        const cb = lbl.querySelector('input');
+        cb.disabled = exclSet.has(p);
+        if (exclSet.has(p)) { cb.checked = false; lbl.classList.add('opacity-40', 'line-through'); }
+        else lbl.classList.remove('opacity-40', 'line-through');
+      }
+    }
+
+    function addClassExclusion() {
+      const cls = document.getElementById('excludeClassSelect').value;
+      const checked = Array.from(document.querySelectorAll('.excl-class-p:checked')).map(cb => parseInt(cb.value, 10));
+      if (!cls || !checked.length) return;
+      if (!excludedClassSlots[cls]) excludedClassSlots[cls] = new Set();
+      checked.forEach(p => excludedClassSlots[cls].add(p));
+      document.querySelectorAll('.excl-class-p').forEach(cb => cb.checked = false);
+      renderAll();
+    }
+
+    function renderExcludedClasses() {
+      document.getElementById('excludedClassesList').innerHTML = Object.entries(excludedClassSlots).map(([cls, set]) =>
+        `<span class="bg-amber-50 border border-amber-300 text-amber-900 text-xs font-semibold px-2.5 py-1 rounded-lg">${cls}: ${Array.from(set).sort().map(p=>'P'+p).join(', ')} <button type="button" onclick="delete excludedClassSlots['${cls.replace(/'/g,"\\'")}'];renderAll();" class="ml-1 text-rose-600 font-bold">&times;</button></span>`
+      ).join('');
+    }
+
+    function renderAll() {
+      renderWeeklyLedgerSummary();
+      populateClassDropdown();
+      renderExcludedClasses();
+      renderPools();
+      renderActiveAbsentees();
+      populateCustomFreeDropdown();
+      renderCustomFreeList();
+    }
+
+    function renderPools() {
+      const qA = document.getElementById('searchAbsentPool').value.toLowerCase();
+      const qE = document.getElementById('searchExcludePool').value.toLowerCase();
+      const sorted = [...timetableData].sort((a,b)=>a.name.localeCompare(b.name));
+      document.getElementById('absentPoolContainer').innerHTML = sorted.filter(t=>t.name.toLowerCase().includes(qA)).map(t => {
+        const active = Boolean(absentees[t.name]);
+        return `<button type="button" onclick="toggleAbsentTeacher('${t.name.replace(/'/g,"\\'")}')" class="pool-chip px-3 py-1.5 rounded-xl text-xs font-semibold border ${active?'bg-rose-600 text-white border-rose-700':'bg-white text-slate-700 border-slate-300'}">${t.name} (${t.post})</button>`;
+      }).join('') || '<span class="text-sm text-slate-400 italic">Upload an Excel timetable first.</span>';
+      document.getElementById('excludePoolContainer').innerHTML = sorted.filter(t=>!absentees[t.name] && t.name.toLowerCase().includes(qE)).map(t => {
+        const active = excludedTeachers.has(t.name);
+        return `<button type="button" onclick="toggleExcludedTeacher('${t.name.replace(/'/g,"\\'")}')" class="pool-chip px-3 py-1.5 rounded-xl text-xs font-semibold border ${active?'bg-amber-600 text-white border-amber-700':'bg-white text-slate-700 border-slate-300'}">${t.name} (${t.post})</button>`;
+      }).join('');
+    }
+
+    function toggleAbsentTeacher(name) {
+      if (absentees[name]) delete absentees[name];
+      else { absentees[name] = [1,2,3,4,5,6,7,8]; excludedTeachers.delete(name); delete customFreeTeachers[name]; }
+      renderAll();
+    }
+    function clearAllAbsentees() { absentees = {}; renderAll(); }
+    function toggleAbsentPeriod(name, p) {
+      const arr = absentees[name]; if (!arr) return;
+      const i = arr.indexOf(p);
+      if (i > -1 && arr.length > 1) arr.splice(i,1); else if (i === -1) { arr.push(p); arr.sort((a,b)=>a-b); }
+      renderActiveAbsentees();
+    }
+    function renderActiveAbsentees() {
+      const day = String(getSelectedDayNumber());
+      document.getElementById('activeAbsenteesContainer').innerHTML = Object.keys(absentees).sort().map(name => {
+        const t = timetableData.find(x=>x.name===name); if (!t) return '';
+        const sched = t.schedule[day] || [];
+        const pills = [1,2,3,4,5,6,7,8].map(p => {
+          const active = absentees[name].includes(p);
+          const lbl = sched[p-1] || '';
+          const dutyTag = isDutySlot(lbl) ? ' [Duty-NoSub]' : '';
+          return `<button type="button" onclick="toggleAbsentPeriod('${name.replace(/'/g,"\\'")}',${p})" class="px-2 py-1 rounded text-[11px] font-bold border ${active?'bg-rose-600 text-white border-rose-700':'bg-slate-100 text-slate-400 border-slate-200'}">P${p}${lbl?':'+lbl+dutyTag:''}</button>`;
+        }).join('');
+        return `<div class="bg-rose-50/60 border border-rose-200 rounded-xl p-3"><div class="font-bold text-sm mb-2">${name}</div><div class="flex flex-wrap gap-1">${pills}</div></div>`;
+      }).join('');
+    }
+    function toggleExcludedTeacher(name) {
+      // Rule 1: Toggling Section 3 exclusion does NOT delete customFreeTeachers[name],
+      // and Section 3 teachers stay available in Section 4!
+      if (excludedTeachers.has(name)) excludedTeachers.delete(name);
+      else excludedTeachers.add(name);
+      renderAll();
+    }
+
+    function populateCustomFreeDropdown() {
+      const sel = document.getElementById('customFreeTeacherSelect');
+      const cur = sel.value;
+      // Rule 1: Include ALL present teachers (even those selected in Section 3 excludedTeachers)
+      sel.innerHTML = '<option value="">-- Choose Teacher --</option>' + timetableData
+        .filter(t => !absentees[t.name])
+        .sort((a,b) => a.name.localeCompare(b.name))
+        .map(t => {
+          const exclLabel = excludedTeachers.has(t.name) ? ' [Excluded from Sub]' : '';
+          return `<option value="${t.name}">${t.name} (${t.post})${exclLabel}</option>`;
+        }).join('');
+      sel.value = cur;
+    }
+
+    function initCustomFreePeriodButtons() {
+      document.getElementById('customFreePeriodButtons').innerHTML = [1,2,3,4,5,6,7,8].map(p => `<button type="button" id="cf-btn-${p}" onclick="toggleCFP(${p})" class="px-2.5 py-1.5 rounded-lg text-xs font-bold border bg-white text-slate-700 border-slate-300">P${p}</button>`).join('');
+    }
+    function toggleCFP(p) {
+      if (selectedCustomFreePeriods.has(p)) selectedCustomFreePeriods.delete(p); else selectedCustomFreePeriods.add(p);
+      updateCustomFreePeriodButtonStyles();
+    }
+    function onSelectCustomFreeTeacher() {
+      const name = document.getElementById('customFreeTeacherSelect').value;
+      selectedCustomFreePeriods.clear();
+      const reasonInput = document.getElementById('customFreeReasonInput');
+      if (name && customFreeTeachers[name]) {
+        customFreeTeachers[name].periods.forEach(p=>selectedCustomFreePeriods.add(p));
+        document.querySelector(`input[name="countMode"][value="${customFreeTeachers[name].countMode}"]`).checked = true;
+        reasonInput.value = customFreeTeachers[name].reason || '';
+      } else {
+        document.querySelector('input[name="countMode"][value="not_count"]').checked = true;
+        reasonInput.value = '';
+      }
+      updateCustomFreePeriodButtonStyles();
+    }
+    function updateCustomFreePeriodButtonStyles() {
+      const name = document.getElementById('customFreeTeacherSelect').value;
+      const day = String(getSelectedDayNumber());
+      const t = timetableData.find(x=>x.name===name);
+      const sched = t ? (t.schedule[day] || []) : [];
+      for (let p = 1; p <= 8; p++) {
+        const btn = document.getElementById(`cf-btn-${p}`);
+        const sel = selectedCustomFreePeriods.has(p);
+        btn.textContent = `P${p}${sched[p-1]?' ('+sched[p-1]+')':''}`;
+        btn.className = `px-2.5 py-1.5 rounded-lg text-xs font-bold border ${sel?'bg-indigo-600 text-white border-indigo-700':'bg-white text-slate-700 border-slate-300'}`;
+      }
+    }
+    function saveCustomFreeTeacher() {
+      const name = document.getElementById('customFreeTeacherSelect').value;
+      if (!name || !selectedCustomFreePeriods.size) { alert('Select a teacher and at least one period.'); return; }
+      const mode = document.querySelector('input[name="countMode"]:checked').value;
+      const reason = document.getElementById('customFreeReasonInput').value.trim();
+      customFreeTeachers[name] = {
+        periods: Array.from(selectedCustomFreePeriods).sort((a,b)=>a-b),
+        countMode: mode,
+        reason
+      };
+      selectedCustomFreePeriods.clear();
+      document.getElementById('customFreeTeacherSelect').value = '';
+      document.getElementById('customFreeReasonInput').value = '';
+      updateCustomFreePeriodButtonStyles();
+      renderCustomFreeList();
+    }
+    function updateCustomFreeReasonInline(name, newReason) {
+      if (customFreeTeachers[name]) {
+        customFreeTeachers[name].reason = newReason.trim();
+      }
+    }
+    function renderCustomFreeList() {
+      document.getElementById('customFreeList').innerHTML = Object.entries(customFreeTeachers).map(([name, cfg]) => {
+        const safeName = name.replace(/'/g, "\\'");
+        const safeVal = (cfg.reason || '').replace(/"/g, '&quot;');
+        const exclBadge = excludedTeachers.has(name)
+          ? '<span class="text-[11px] px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-bold ml-1">Sec 3 Excluded</span>'
+          : '';
+        return `<div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2">
+          <div class="flex items-center justify-between">
+            <div>
+              <span class="font-bold text-sm">${name}</span>
+              <span class="text-xs px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 font-bold ml-1">${cfg.countMode === 'count' ? '1. Count' : '2. Not Count'}</span>
+              ${exclBadge}
+              <p class="text-xs text-slate-600 mt-1">Freed (Class in Pool): <strong>${cfg.periods.map(p=>'P'+p).join(', ')}</strong></p>
+            </div>
+            <button type="button" onclick="delete customFreeTeachers['${safeName}'];renderCustomFreeList();" class="text-xs text-rose-600 font-semibold">Remove</button>
+          </div>
+          <div class="flex items-center gap-2">
+            <label class="text-[11px] font-bold text-slate-500 uppercase">Reason:</label>
+            <input type="text" value="${safeVal}" placeholder="Optional reason for freeing..." oninput="updateCustomFreeReasonInline('${safeName}', this.value)" class="w-full text-xs border border-slate-300 bg-white rounded-lg px-2.5 py-1 text-slate-700" />
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    function parseClassGrade(className) {
+      const u = className.toUpperCase().trim();
+      if (u.startsWith('XII')) return 12; if (u.startsWith('XI')) return 11; if (u.startsWith('X')) return 10;
+      if (u.startsWith('IX')) return 9; if (u.startsWith('VIII')) return 8; if (u.startsWith('VII')) return 7; if (u.startsWith('VI')) return 6;
+      return 8;
+    }
+    function wouldCreateFourContinuous(occ, p) {
+      const s = new Set(occ); s.add(p);
+      return [1,2,3,4].every(x=>s.has(x)) || [5,6,7,8].every(x=>s.has(x));
+    }
+
+    function runSubstitutionSolver() {
+      if (!timetableData.length) { alert('Upload an Excel timetable first.'); return; }
+      const dateStr = document.getElementById('planDate').value;
+      const day = String(getSelectedDayNumber());
+      substitutionScope = document.getElementById('scopeSelect').value;
+      const weeklyClassMap = buildWeeklyClassTeachersMap();
+      const priorWeeklyCounts = getWeeklyCountsExcludingDate(dateStr);
+
+      // 1. Build substitution pool within selected scope
+      const vacantSlots = [];
+      Object.keys(absentees).forEach(absName => {
+        const t = timetableData.find(x=>x.name===absName); if (!t) return;
+        const sched = t.schedule[day] || [];
+        (absentees[absName] || []).forEach(p => {
+          if (!isPeriodInScope(p)) return;
+          const cls = sched[p-1] || '';
+          if (!isAcademicClassSlot(cls) || isClassPeriodExcluded(cls, p)) return;
+          vacantSlots.push({ id: `abs__${absName}__${p}`, sourceTeacher: absName, sourceType: 'Absent', reason: '', period: p, className: cls, grade: parseClassGrade(cls), assignedTo: null });
+        });
+      });
+
+      Object.entries(customFreeTeachers).forEach(([freeName, cfg]) => {
+        const t = timetableData.find(x=>x.name===freeName); if (!t) return;
+        const sched = t.schedule[day] || [];
+        cfg.periods.forEach(p => {
+          if (!isPeriodInScope(p)) return;
+          const cls = sched[p-1] || '';
+          if (!isAcademicClassSlot(cls) || isClassPeriodExcluded(cls, p)) return;
+          vacantSlots.push({
+            id: `free__${freeName}__${p}`,
+            sourceTeacher: freeName,
+            sourceType: `Freed (${cfg.countMode})`,
+            reason: cfg.reason || '',
+            period: p,
+            className: cls,
+            grade: parseClassGrade(cls),
+            assignedTo: null
+          });
+        });
+      });
+
+      // 2. Build teacher records for ALL teachers (present & absent).
+      // Rule 2: If any class+period is excluded in Class Exclusions, it is NOT counted in regularCount or total workload!
+      // Example: 5 periods total, 2 excluded -> regularCount = 3, final workload = 3 + assignedSubs.
+      const teacherRecords = timetableData.map(t => {
+        const sched = [...(t.schedule[day] || ['','','','','','','',''])];
+        const absPeriods = absentees[t.name] || [];
+        const isFullAbsent = absPeriods.length === 8;
+        const isExcluded = excludedTeachers.has(t.name);
+        const cfg = customFreeTeachers[t.name];
+        const freedSet = cfg ? new Set(cfg.periods) : new Set();
+        const occupiedPeriods = new Set();
+        let regularCount = 0;
+        let excludedSlotsCount = 0;
+
+        for (let p = 1; p <= 8; p++) {
+          const c = sched[p-1];
+          if (isOccupiedTimetableSlot(c)) {
+            if (isDutySlot(c)) {
+              regularCount++;
+              occupiedPeriods.add(p);
+            } else if (isClassPeriodExcluded(c, p)) {
+              // Rule 2: Excluded class slot is NOT counted in regular/total workload
+              excludedSlotsCount++;
+            } else {
+              regularCount++;
+              if (!freedSet.has(p)) occupiedPeriods.add(p);
+            }
+          }
+        }
+
+        const countMode = cfg ? cfg.countMode : 'not_count';
+        const blockedFromAnySub = Boolean(cfg && cfg.countMode === 'count');
+        const freedAcademicCount = cfg ? cfg.periods.filter(p => isAcademicClassSlot(sched[p-1]) && !isClassPeriodExcluded(sched[p-1], p)).length : 0;
+        const effectiveBase = (cfg && cfg.countMode === 'not_count') ? Math.max(0, regularCount - freedAcademicCount) : regularCount;
+
+        const absentHalf1 = absPeriods.filter(p => p >= 1 && p <= 4);
+        const absentHalf2 = absPeriods.filter(p => p >= 5 && p <= 8);
+        const partialHalf1 = absentHalf1.length > 0 && absentHalf1.length < 4;
+        const partialHalf2 = absentHalf2.length > 0 && absentHalf2.length < 4;
+
+        const lowerName = t.name.toLowerCase().trim();
+        const baseMax = MAX_ONE_PERIOD_TEACHERS.includes(lowerName) || COMPULSORY_SET_ANY_CLASS.includes(lowerName) ? 1 : 4;
+
+        const notesArr = [];
+        if (isFullAbsent) notesArr.push('Absent full day');
+        if (isExcluded) notesArr.push('Excluded from substitution');
+        if (blockedFromAnySub) notesArr.push('Section 4 (Count): No replacement sub');
+        if (cfg && cfg.reason) notesArr.push(`Freed reason: ${cfg.reason}`);
+        if (excludedSlotsCount > 0) notesArr.push(`${excludedSlotsCount} class slot(s) excluded from workload`);
+
+        return {
+          name: t.name, lowerName, post: t.post,
+          isAbsent: isFullAbsent, isExcluded, absPeriods,
+          partialHalf1, partialHalf2, countMode,
+          priorWeeklySubs: priorWeeklyCounts[t.name] || 0,
+          occupiedPeriods, freedSet, blockedFromAnySub,
+          regularCount, excludedSlotsCount, effectiveBase, baseMax,
+          assignedSubs: [], assignedClasses: new Set(),
+          half1Subs: 0, half2Subs: 0,
+          note: notesArr.join(' | ')
+        };
+      });
+
+      const presentCandidates = teacherRecords.filter(r => !r.isAbsent && !r.isExcluded);
+
+      function getHalfCap(rec, period) {
+        const isH1 = period >= 1 && period <= 4;
+        if (isH1 && rec.partialHalf1 && rec.countMode === 'count') return 2;
+        if (!isH1 && rec.partialHalf2 && rec.countMode === 'count') return 2;
+        return 3;
+      }
+
+      function isEligible(rec, slot, relaxConsecutive = false, relaxSameClass = false, maxLoadCap = 6) {
+        if (rec.blockedFromAnySub) return false;
+        if (rec.freedSet.has(slot.period)) return false;
+        if (rec.occupiedPeriods.has(slot.period)) return false;
+        if (rec.absPeriods.includes(slot.period)) return false;
+        if (slot.period === 1 && NO_FIRST_PERIOD_TEACHERS.includes(rec.lowerName)) return false;
+        if (rec.assignedSubs.length >= rec.baseMax) return false;
+        if (COMPULSORY_LA_UPTO_8.includes(rec.lowerName) && slot.grade > 8) return false;
+        if (rec.effectiveBase + rec.assignedSubs.length >= maxLoadCap) return false;
+
+        const isH1 = slot.period >= 1 && slot.period <= 4;
+        const halfCount = isH1 ? rec.half1Subs : rec.half2Subs;
+        if (halfCount >= getHalfCap(rec, slot.period)) return false;
+
+        if (!relaxConsecutive && wouldCreateFourContinuous(rec.occupiedPeriods, slot.period)) return false;
+        if (!relaxSameClass && rec.assignedClasses.has(slot.className.toUpperCase())) return false;
+        return true;
+      }
+
+      function scoreCandidate(rec, slot) {
+        const clsKey = slot.className.trim().toUpperCase();
+        const teachesClassInWeek = weeklyClassMap[clsKey] && weeklyClassMap[clsKey].has(rec.lowerName);
+        const isH1 = slot.period >= 1 && slot.period <= 4;
+        const targetHalfSubs = isH1 ? rec.half1Subs : rec.half2Subs;
+        const otherHalfSubs = isH1 ? rec.half2Subs : rec.half1Subs;
+
+        const weeklyFairScore = -(rec.priorWeeklySubs + rec.assignedSubs.length) * 1000;
+        const classAffinityScore = teachesClassInWeek ? 500 : 0;
+        const halfBalanceScore = -targetHalfSubs * 120 + (otherHalfSubs > targetHalfSubs ? 80 : 0);
+        const loadBalanceScore = -(rec.effectiveBase + rec.assignedSubs.length) * 20;
+        return weeklyFairScore + classAffinityScore + halfBalanceScore + loadBalanceScore;
+      }
+
+      function assignSlot(rec, slot) {
+        slot.assignedTo = rec.name;
+        rec.occupiedPeriods.add(slot.period);
+        rec.assignedClasses.add(slot.className.toUpperCase());
+        rec.assignedSubs.push({ period: slot.period, className: slot.className, sourceTeacher: slot.sourceTeacher });
+        if (slot.period >= 1 && slot.period <= 4) rec.half1Subs++;
+        else rec.half2Subs++;
+      }
+
+      const frozenToday = frozenFirstPeriod && frozenFirstPeriod.date === dateStr && substitutionScope !== 'half2';
+      const p1Slots = vacantSlots.filter(s => s.period === 1);
+      const otherSlots = vacantSlots.filter(s => s.period !== 1);
+
+      if (frozenToday) {
+        p1Slots.forEach(slot => {
+          const prev = frozenFirstPeriod.slots.find(f => f.sourceTeacher === slot.sourceTeacher && f.className === slot.className);
+          if (prev && prev.assignedTo && prev.assignedTo !== 'UNASSIGNED') {
+            const rec = presentCandidates.find(r => r.name === prev.assignedTo);
+            if (rec && !rec.occupiedPeriods.has(1) && !rec.absPeriods.includes(1)) {
+              assignSlot(rec, slot);
+            }
+          }
+        });
+      }
+
+      p1Slots.filter(s => !s.assignedTo).forEach(slot => {
+        const cands = presentCandidates.filter(r => isEligible(r, slot, false, false));
+        if (cands.length) {
+          cands.sort((a,b)=>scoreCandidate(b,slot)-scoreCandidate(a,slot));
+          assignSlot(cands[0], slot);
+        }
+      });
+
+      otherSlots.sort((a,b)=>b.grade-a.grade);
+      otherSlots.forEach(slot => {
+        const cands = presentCandidates.filter(r => isEligible(r, slot, false, false));
+        if (cands.length) {
+          cands.sort((a,b)=>scoreCandidate(b,slot)-scoreCandidate(a,slot));
+          assignSlot(cands[0], slot);
+        }
+      });
+      otherSlots.filter(s => !s.assignedTo).forEach(slot => {
+        let cands = presentCandidates.filter(r => isEligible(r, slot, false, true));
+        if (!cands.length) cands = presentCandidates.filter(r => isEligible(r, slot, true, true));
+        if (cands.length) {
+          cands.sort((a,b)=>scoreCandidate(b,slot)-scoreCandidate(a,slot));
+          assignSlot(cands[0], slot);
+        }
+      });
+
+      const allow7Periods = Boolean(document.getElementById('allow7PeriodsToggle') && document.getElementById('allow7PeriodsToggle').checked);
+      let overflow7Count = 0;
+      if (allow7Periods) {
+        const remainingSlots = vacantSlots.filter(s => !s.assignedTo).sort((a,b) => b.grade - a.grade);
+        remainingSlots.forEach(slot => {
+          // Prefer teachers who can still respect baseMax, else allow up to 5 total subs if needed while keeping total load < 7
+          let cands = presentCandidates.filter(r => isEligible(r, slot, false, false, 7));
+          if (!cands.length) cands = presentCandidates.filter(r => isEligible(r, slot, false, true, 7));
+          if (!cands.length) cands = presentCandidates.filter(r => isEligible(r, slot, true, true, 7));
+          // Final fallback for 7-period overflow: lift baseMax cap (still respecting duty/occupied/absent/free/count-mode/half-cap)
+          if (!cands.length) {
+            cands = presentCandidates.filter(r => {
+              if (r.blockedFromAnySub) return false;
+              if (r.freedSet.has(slot.period)) return false;
+              if (r.occupiedPeriods.has(slot.period)) return false;
+              if (r.absPeriods.includes(slot.period)) return false;
+              if (slot.period === 1 && NO_FIRST_PERIOD_TEACHERS.includes(r.lowerName)) return false;
+              if (COMPULSORY_LA_UPTO_8.includes(r.lowerName) && slot.grade > 8) return false;
+              if (r.effectiveBase + r.assignedSubs.length >= 7) return false;
+              const isH1 = slot.period >= 1 && slot.period <= 4;
+              const halfCount = isH1 ? r.half1Subs : r.half2Subs;
+              return halfCount < getHalfCap(r, slot.period);
+            });
+          }
+          if (cands.length) {
+            cands.sort((a,b) => scoreCandidate(b, slot) - scoreCandidate(a, slot));
+            const chosen = cands[0];
+            assignSlot(chosen, slot);
+            overflow7Count++;
+            if (!chosen.note.includes('7-period overflow')) {
+              chosen.note = chosen.note ? `${chosen.note} | 7-period overflow` : '7-period overflow';
+            }
+          }
+        });
+      }
+
+      lastSolvedResult = { date: dateStr, dayNum: day, scope: substitutionScope, frozenToday, allow7Periods, overflow7Count, vacantSlots, allTeachersWorkload: teacherRecords };
+      renderSolvedTables();
+    }
+
+    function buildSourceTeacherRowCells(teacherName, vacantSlots) {
+      const cols = [];
+      for (let p = 1; p <= 8; p++) {
+        const slot = vacantSlots.find(s => s.sourceTeacher === teacherName && s.period === p);
+        if (slot) {
+          cols.push(`${slot.className} -> ${slot.assignedTo || 'UNASSIGNED'}`);
+        } else {
+          cols.push('');
+        }
+      }
+      return cols;
+    }
+
+    function getSourceTeacherTypeLabel(name) {
+      if (absentees[name]) return 'Absentee';
+      const cfg = customFreeTeachers[name];
+      if (cfg) return cfg.reason ? `Freed (${cfg.reason})` : 'Freed';
+      return 'Freed';
+    }
+
+    function renderSolvedTables() {
+      if (!lastSolvedResult) return;
+      const { vacantSlots, allTeachersWorkload, scope, frozenToday } = lastSolvedResult;
+      document.getElementById('resultsContainer').classList.remove('hidden');
+      const covered = vacantSlots.filter(s=>s.assignedTo).length;
+      const preRecessCovered = vacantSlots.filter(s => s.period <= 4 && s.assignedTo).length;
+      const postRecessCovered = vacantSlots.filter(s => s.period >= 5 && s.assignedTo).length;
+      document.getElementById('coverageStats').textContent = `${covered} / ${vacantSlots.length} Covered (Pre: ${preRecessCovered}, Post: ${postRecessCovered})`;
+
+      const banner = document.getElementById('solverSummaryBanner');
+      banner.classList.remove('hidden');
+      banner.className = 'mt-4 rounded-xl p-3.5 text-sm border bg-emerald-950/60 border-emerald-500/40 text-emerald-200';
+      const stillUnassigned = vacantSlots.length - covered;
+      const overflowNote = lastSolvedResult.overflow7Count ? ` • <strong>${lastSolvedResult.overflow7Count} via 7-Period Overflow</strong>` : '';
+      const hintNote = (!lastSolvedResult.allow7Periods && stillUnassigned > 0) ? ' • <em>Tip: Enable "Allow 7-Period Overflow" to assign remaining classes.</em>' : '';
+      banner.innerHTML = `<strong>Covered ${covered} of ${vacantSlots.length} pooled periods</strong> • Before Recess: <strong>${preRecessCovered}</strong> | After Recess: <strong>${postRecessCovered}</strong> • Scope: <strong>${scope.toUpperCase()}</strong>${frozenToday ? ' • <strong>1st Period Frozen</strong>' : ''}${overflowNote}${hintNote}`;
+
+      const sourceTeachers = Array.from(new Set(vacantSlots.map(s => s.sourceTeacher))).sort();
+      document.getElementById('allotmentTableBody').innerHTML = sourceTeachers.map(name => {
+        const typeLbl = getSourceTeacherTypeLabel(name);
+        let cells = '';
+        for (let p = 1; p <= 8; p++) {
+          if (p === 5) cells += `<td class="py-2.5 px-2 text-center bg-amber-50 text-[10px] font-bold text-amber-700">RECESS</td>`;
+          const slot = vacantSlots.find(s => s.sourceTeacher === name && s.period === p);
+          if (slot) {
+            cells += `<td class="py-2 px-2 text-center bg-emerald-50/40"><div class="text-[11px] font-bold text-slate-800">${slot.className}</div><div class="text-[11px] font-extrabold text-emerald-700">${slot.assignedTo || 'UNASSIGNED'}</div></td>`;
+          } else {
+            cells += `<td class="py-2.5 px-3 text-center text-xs text-slate-300"></td>`;
+          }
+        }
+        return `<tr><td class="py-2.5 px-4 font-bold">${name}</td><td class="py-2.5 px-3 text-xs">${typeLbl}</td>${cells}</tr>`;
+      }).join('');
+
+      const ranked = [...allTeachersWorkload].sort((a,b)=>(b.effectiveBase+b.assignedSubs.length)-(a.effectiveBase+a.assignedSubs.length));
+      document.getElementById('workloadTableBody').innerHTML = ranked.map((pt, i) => {
+        const finalTotal = pt.effectiveBase + pt.assignedSubs.length;
+        const statusBadge = pt.isAbsent
+          ? '<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-800 text-xs font-bold">Absent</span>'
+          : (pt.absPeriods.length ? `<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-xs font-bold">Partial (${pt.absPeriods.map(p=>'P'+p).join(',')})</span>` : '<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-xs font-bold">Present</span>');
+        const details = pt.assignedSubs.length ? pt.assignedSubs.map(s=>`P${s.period}:${s.className}`).join(', ') : '—';
+        const reason = pt.note || (pt.assignedSubs.length ? `Pre:${pt.half1Subs}, Post:${pt.half2Subs}` : 'Balanced / No eligible slot');
+        return `<tr><td class="py-2.5 px-3">${i+1}</td><td class="py-2.5 px-4 font-bold">${pt.name}</td><td class="py-2.5 px-3">${statusBadge}</td><td class="py-2.5 px-3 text-xs">${pt.post}</td><td class="py-2.5 px-3 text-center font-semibold text-indigo-700">${pt.priorWeeklySubs}</td><td class="py-2.5 px-3 text-center">${pt.regularCount}</td><td class="py-2.5 px-3 text-center">${pt.effectiveBase}</td><td class="py-2.5 px-3 text-center font-bold text-emerald-700">+${pt.assignedSubs.length} <span class="text-[11px] font-normal text-slate-500">(${pt.half1Subs}/${pt.half2Subs})</span></td><td class="py-2.5 px-3 text-center font-extrabold">${finalTotal}</td><td class="py-2.5 px-4 text-xs">${details}</td><td class="py-2.5 px-4 text-xs text-slate-600">${reason}</td></tr>`;
+      }).join('');
+    }
+
+    function exportAllotmentExcel() {
+      if (!lastSolvedResult) { alert('Solve substitutions first.'); return; }
+      const { vacantSlots, date } = lastSolvedResult;
+      const sourceTeachers = Array.from(new Set(vacantSlots.map(s => s.sourceTeacher))).sort();
+      const rows = [['Teacher Name', 'Type / Reason', 'P1', 'P2', 'P3', 'P4', 'RECESS', 'P5', 'P6', 'P7', 'P8']];
+      sourceTeachers.forEach(name => {
+        const c = buildSourceTeacherRowCells(name, vacantSlots);
+        rows.push([name, getSourceTeacherTypeLabel(name), c[0], c[1], c[2], c[3], '', c[4], c[5], c[6], c[7]]);
+      });
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), 'Substitution Chart');
+      XLSX.writeFile(wb, `Substitution_Allotment_${date}.xlsx`);
+    }
+
+    function exportAllotmentPDF() {
+      if (!lastSolvedResult) { alert('Solve substitutions first.'); return; }
+      const { vacantSlots, date } = lastSolvedResult;
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ orientation: 'landscape' });
+      doc.setFontSize(13);
+      doc.text(`Substitution Arrangement Chart — ${date}`, 14, 15);
+      const sourceTeachers = Array.from(new Set(vacantSlots.map(s => s.sourceTeacher))).sort();
+      const body = sourceTeachers.map(name => {
+        const c = buildSourceTeacherRowCells(name, vacantSlots);
+        return [name, getSourceTeacherTypeLabel(name), c[0], c[1], c[2], c[3], '', c[4], c[5], c[6], c[7]];
+      });
+      doc.autoTable({
+        head: [['Teacher Name', 'Type / Reason', 'P1', 'P2', 'P3', 'P4', 'RECESS', 'P5', 'P6', 'P7', 'P8']],
+        body,
+        startY: 22,
+        styles: { fontSize: 8, cellPadding: 2 }
+      });
+      doc.save(`Substitution_Allotment_${date}.pdf`);
+    }
+
+    function exportWorkloadDescendingPDF() {
+      if (!lastSolvedResult) { alert('Solve substitutions first.'); return; }
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ orientation: 'landscape' });
+      const ranked = [...lastSolvedResult.allTeachersWorkload].sort((a,b)=>(b.effectiveBase+b.assignedSubs.length)-(a.effectiveBase+a.assignedSubs.length));
+      doc.autoTable({
+        head: [['Rank','Teacher','Status','Prior Weekly','Regular (excl. Excl. Classes)','Effective Base','Assigned (Pre/Post)','Total','Notes']],
+        body: ranked.map((pt,i)=>[i+1,pt.name,pt.isAbsent?'Absent':'Present',pt.priorWeeklySubs,pt.regularCount,pt.effectiveBase,`${pt.assignedSubs.length} (${pt.half1Subs}/${pt.half2Subs})`,pt.effectiveBase+pt.assignedSubs.length,pt.note||'']),
+        startY: 22
+      });
+      doc.save(`Workload_Descending_${lastSolvedResult.date}.pdf`);
+    }
+  </script>
+</body>
+</html>
